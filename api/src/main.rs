@@ -1,18 +1,18 @@
+mod database;
+mod entity;
 mod error;
 mod router;
+
 use crate::router::*;
-use std::{env, sync::Arc};
+use std::sync::Arc;
 
 use anyhow::Result;
 use axum::{Router, routing::get};
 use dotenvy::dotenv;
-use sqlx::{
-    migrate::MigrateDatabase,
-    sqlite::{SqlitePool, SqlitePoolOptions},
-};
+use sea_orm::DatabaseConnection;
 
 pub struct AppState {
-    db: SqlitePool,
+    db: DatabaseConnection,
 }
 pub type SharedState = Arc<AppState>;
 
@@ -20,12 +20,9 @@ pub type SharedState = Arc<AppState>;
 async fn main() -> Result<()> {
     dotenv().ok();
 
-    let database_url = env::var("DATABASE_URL")
-        .map_err(|_| "DATABASE_URL environment variable not set")
-        .unwrap();
     tracing_subscriber::fmt::init();
-    let pool = setup_database(&database_url).await?;
-    let state = Arc::new(AppState { db: pool });
+    let db = database::establish_connection().await?;
+    let state = Arc::new(AppState { db });
 
     let app = Router::<SharedState>::new()
         .route("/", get(root))
@@ -36,30 +33,7 @@ async fn main() -> Result<()> {
     axum::serve(listener, app).await?;
     Ok(())
 }
+
 async fn root() -> &'static str {
     "Hello, World!"
-}
-
-async fn setup_database(db_url: &str) -> Result<SqlitePool> {
-    if !sqlx::Sqlite::database_exists(db_url).await.unwrap_or(false) {
-        println!("Creating database {}", db_url);
-        sqlx::Sqlite::create_database(db_url).await?;
-    }
-
-    let pool = SqlitePoolOptions::new()
-        .max_connections(5)
-        .connect(db_url)
-        .await?;
-
-    sqlx::query(
-        "CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY,
-            name TEXT NOT NULL,
-            email TEXT NOT NULL
-        )",
-    )
-    .execute(&pool)
-    .await?;
-
-    Ok(pool)
 }

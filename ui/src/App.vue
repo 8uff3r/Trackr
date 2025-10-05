@@ -1,33 +1,72 @@
 <script setup lang="ts">
-import { Component, ref, watch } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import MainLayout from './components/layout/MainLayout.vue';
 import { useDarkMode } from '@/composables/useDarkMode';
+import { Home, Clapperboard, Tv, Gamepad2 } from 'lucide-vue-next';
 
 const route = useRoute();
 const router = useRouter();
 const { isDarkMode } = useDarkMode();
+const isDesktop = ref(false);
 
 // Navigation items
 const navItems: {
   name: string;
-  icon: Component;
+  icon: any;
   path: string;
-}[] = [];
+}[] = [
+  {
+    name: 'Home',
+    icon: Home,
+    path: '/'
+  },
+  {
+    name: 'Movies',
+    icon: Clapperboard,
+    path: '/movies'
+  },
+  {
+    name: 'Series',
+    icon: Tv,
+    path: '/series'
+  },
+  {
+    name: 'Games',
+    icon: Gamepad2,
+    path: '/games'
+  }
+];
 
 // Current active tab
 const activeTab = ref('/');
 
-// Watch for route changes
-watch(route, (newRoute) => {
-  activeTab.value = newRoute.path;
-});
+// Check if we're on desktop
+const checkScreenSize = () => {
+  isDesktop.value = window.innerWidth >= 768;
+};
 
 // Navigate to a tab
 const navigateTo = (path: string) => {
   activeTab.value = path;
   router.push(path);
 };
+
+// Watch for route changes
+// Watch for route changes
+const updateActiveTab = () => {
+  activeTab.value = route.path;
+};
+
+onMounted(() => {
+  checkScreenSize();
+  updateActiveTab();
+  window.addEventListener('resize', checkScreenSize);
+});
+
+onUnmounted(() => {
+  window.removeEventListener('resize', checkScreenSize);
+});
 </script>
 
 <template>
@@ -36,8 +75,11 @@ const navigateTo = (path: string) => {
       <router-view />
     </MainLayout>
 
-    <!-- Bottom Navigation -->
-    <nav class="bg-background border-border fixed right-0 bottom-0 left-0 border-t">
+    <!-- Bottom Navigation (Mobile only) -->
+    <nav
+      v-if="!isDesktop"
+      class="bg-background border-border fixed right-0 bottom-0 left-0 border-t"
+    >
       <div class="flex items-center justify-around py-2">
         <button
           v-for="item in navItems"
